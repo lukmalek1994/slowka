@@ -95,6 +95,12 @@ function groups(c, k) {
 var curK = 'w'; // aktywna zakładka: w = słówka, p = zwroty
 var curTheme = null; // indeks kategorii zwrotów (null = nie wybrano)
 function isHard(r) { return r.l >= 2 && r.b <= 4; }
+// dodatkowa powtórka (bez limitu dziennie): gdy nic nie czeka, ćwiczymy najsłabiej znane pozycje
+function weakest(ws, n) {
+  return shuffle(ws.filter(function (w) { return db.p[w.id]; })).sort(function (a, b) {
+    var x = db.p[a.id], y = db.p[b.id]; return (x.b - y.b) || (y.l - x.l) || (x.d - y.d);
+  }).slice(0, n);
+}
 function stats(c, k, list) {
   var ws = list || items(c, k || 'w'), now = Date.now(), s = { total: ws.length, learned: 0, due: 0, hard: 0, mastered: 0 };
   ws.forEach(function (w) {
@@ -256,7 +262,7 @@ function vCourse() {
   h += '<div class="card"><div class="bar"><i style="width:' + pct(s.learned, s.total) + '%"></i></div><div class="chips">' +
     '<span class="chip">Poznane ' + s.learned + ' / ' + s.total + '</span><span class="chip">Opanowane ' + s.mastered + '</span></div></div>';
   if (isP) {
-    if (s.due) h += '<button class="btn blue" data-act="review" data-c="' + c + '">Powtórka ze wszystkich kategorii<small>' + s.due + ' ' + plural(s.due, 'zwrot czeka', 'zwroty czekają', 'zwrotów czeka') + '</small></button>';
+    if (s.learned) h += '<button class="btn blue" data-act="review" data-c="' + c + '">Powtórka ze wszystkich kategorii<small>' + (s.due ? s.due + ' ' + plural(s.due, 'zwrot czeka', 'zwroty czekają', 'zwrotów czeka') : 'Dodatkowa powtórka · najsłabiej znane') + '</small></button>';
     if (s.hard) h += '<button class="btn sec" data-act="hard" data-c="' + c + '">Trudne zwroty<small>' + s.hard + ' do przećwiczenia</small></button>';
     h += '<h2 style="margin:16px 0 8px">Wybierz kategorię</h2><div class="card">';
     groups(c, 'p').forEach(function (gr, g) {
@@ -267,7 +273,7 @@ function vCourse() {
     return h + '</div>';
   }
   h += '<button class="btn" data-act="learn" data-c="' + c + '"' + (fresh ? '' : ' disabled') + '>' + (isP ? 'Ucz się nowych zwrotów' : 'Ucz się nowych słów') + '<small>' + (fresh ? 'Kolejne ' + (isP ? 8 : 10) + (isP ? ' zwrotów' : ' słówek') : (s.total ? 'Wszystko poznane!' : 'Brak treści')) + '</small></button>';
-  h += '<button class="btn blue" data-act="review" data-c="' + c + '"' + (s.due ? '' : ' disabled') + '>Powtórka<small>' + (s.due ? s.due + ' ' + (isP ? plural(s.due, 'zwrot czeka', 'zwroty czekają', 'zwrotów czeka') : plural(s.due, 'słówko czeka', 'słówka czekają', 'słówek czeka')) : 'Nic na dziś') + '</small></button>';
+  h += '<button class="btn blue" data-act="review" data-c="' + c + '"' + (s.learned ? '' : ' disabled') + '>Powtórka<small>' + (s.due ? s.due + ' ' + (isP ? plural(s.due, 'zwrot czeka', 'zwroty czekają', 'zwrotów czeka') : plural(s.due, 'słówko czeka', 'słówka czekają', 'słówek czeka')) : (s.learned ? 'Dodatkowa powtórka · najsłabiej znane' : 'Nic na dziś')) + '</small></button>';
   h += '<button class="btn sec" data-act="hard" data-c="' + c + '"' + (s.hard ? '' : ' disabled') + '>' + (isP ? 'Trudne zwroty' : 'Trudne słówka') + '<small>' + (s.hard ? s.hard + ' do przećwiczenia' : (isP ? 'Brak trudnych zwrotów' : 'Brak trudnych słówek')) + '</small></button>';
   h += '<button class="btn sec" data-act="lessons" data-c="' + c + '">' + (isP ? 'Zwroty według tematów' : 'Lista słówek') + '<small>Kliknij, aby usłyszeć wymowę</small></button>';
   if (APP.courseExtras && !isP) h += APP.courseExtras(c);
@@ -288,7 +294,7 @@ function vReads(c) {
   h += '<h2 style="margin:18px 0 8px">Moje słówka z czytanek</h2><div class="card"><div class="chips"><span class="chip">Zapisane: ' + sv.length + '</span><span class="chip">Poznane ' + ss.learned + ' / ' + ss.total + '</span></div>' +
     '<p class="mute" style="margin:10px 0 0">Kliknij słowo w tekście i wybierz „Zapisz”, a pojawi się tutaj.</p></div>';
   h += '<button class="btn" data-act="rlearn" data-c="' + c + '"' + (ss.total - ss.learned ? '' : ' disabled') + '>Ucz się zapisanych słów<small>' + (ss.total - ss.learned ? 'Nowe słowa z czytanek' : 'Brak nowych') + '</small></button>';
-  h += '<button class="btn blue" data-act="rreview" data-c="' + c + '"' + (ss.due ? '' : ' disabled') + '>Powtórka zapisanych<small>' + (ss.due ? ss.due + ' do powtórki' : 'Nic na dziś') + '</small></button>';
+  h += '<button class="btn blue" data-act="rreview" data-c="' + c + '"' + (ss.learned ? '' : ' disabled') + '>Powtórka zapisanych<small>' + (ss.due ? ss.due + ' do powtórki' : ss.learned ? 'Dodatkowa powtórka · najsłabiej znane' : 'Nic na dziś') + '</small></button>';
   h += '<button class="btn sec" data-act="myw" data-c="' + c + '"' + (sv.length ? '' : ' disabled') + '>Lista moich słówek</button>';
   return h;
 }
@@ -386,7 +392,7 @@ function vCat() {
   var h = '<button class="back" data-act="course" data-c="' + c + '">‹ Kategorie</button><div class="top"><div class="grow"><h1>' + esc(gr.label) + '</h1><div class="mute">' + COURSES[c].flag + ' ' + COURSES[c].name + '</div></div></div>';
   h += '<div class="card"><div class="bar"><i style="width:' + pct(s.learned, s.total) + '%"></i></div><div class="chips"><span class="chip">Poznane ' + s.learned + ' / ' + s.total + '</span><span class="chip">Opanowane ' + s.mastered + '</span></div></div>';
   h += '<button class="btn" data-act="learn" data-c="' + c + '"' + (fresh ? '' : ' disabled') + '>Ucz się nowych zwrotów<small>' + (fresh ? 'Kolejne ' + Math.min(8, fresh) + ' zwrotów z tej kategorii' : 'Wszystko poznane!') + '</small></button>';
-  h += '<button class="btn blue" data-act="review" data-c="' + c + '"' + (s.due ? '' : ' disabled') + '>Powtórka<small>' + (s.due ? s.due + ' ' + plural(s.due, 'zwrot czeka', 'zwroty czekają', 'zwrotów czeka') : 'Nic na dziś') + '</small></button>';
+  h += '<button class="btn blue" data-act="review" data-c="' + c + '"' + (s.learned ? '' : ' disabled') + '>Powtórka<small>' + (s.due ? s.due + ' ' + plural(s.due, 'zwrot czeka', 'zwroty czekają', 'zwrotów czeka') : (s.learned ? 'Dodatkowa powtórka · najsłabiej znane' : 'Nic na dziś')) + '</small></button>';
   h += '<button class="btn sec" data-act="hard" data-c="' + c + '"' + (s.hard ? '' : ' disabled') + '>Trudne zwroty<small>' + (s.hard ? s.hard + ' do przećwiczenia' : 'Brak trudnych zwrotów') + '</small></button>';
   h += '<button class="btn sec" data-act="lesson" data-c="' + c + '" data-g="' + view.g + '">Lista zwrotów<small>Kliknij, aby usłyszeć wymowę</small></button>';
   return h;
@@ -426,13 +432,14 @@ function meta(w) {
 }
 
 function startSession(c, mode, kk) {
-  var k = kk || curK, ws = items(c, k), now = Date.now(), list = [], theme = null;
+  var k = kk || curK, ws = items(c, k), now = Date.now(), list = [], theme = null, extra = false;
   if (k === 'p' && curTheme !== null) { var gr = groups(c, 'p')[curTheme]; if (gr) { ws = gr.list; theme = curTheme; } }
   if (mode === 'learn') list = ws.filter(function (w) { return !db.p[w.id]; }).slice(0, k === 'p' ? 8 : 10);
   else if (mode === 'review') list = ws.filter(function (w) { var r = db.p[w.id]; return r && r.d <= now; }).sort(function (a, b) { return db.p[a.id].d - db.p[b.id].d; }).slice(0, 20);
   else list = shuffle(ws.filter(function (w) { var r = db.p[w.id]; return r && isHard(r); })).slice(0, 15);
+  if (mode === 'review' && !list.length) { list = weakest(ws, 20); extra = true; }
   if (!list.length) return go(theme !== null ? { name: 'cat', c: c, g: theme } : { name: 'course', c: c });
-  S = { c: c, k: k, theme: theme, mode: mode, words: list, queue: [], done: 0, ok: 0, bad: 0, intro: mode === 'learn' ? list.slice() : [], ii: 0, q: null };
+  S = { c: c, k: k, theme: theme, extra: extra, mode: mode, words: list, queue: [], done: 0, ok: 0, bad: 0, intro: mode === 'learn' ? list.slice() : [], ii: 0, q: null };
   if (S.intro.length) { go({ name: 'intro' }); speakIntro(); }
   else beginQuiz();
 }
@@ -551,8 +558,8 @@ function answer(ok, text, note) {
     S.ok++;
     q.need--;
     if (q.need <= 0) {
-      if (q.failed) r.b = 1; else r.b = Math.min((r.b || 0) + 1, 6);
-      r.d = now + INT[r.b] * DAY;
+      if (S.extra && !q.failed && r.d > now) { /* dodatkowa powtórka: harmonogram bez zmian */ }
+      else { if (q.failed) r.b = 1; else r.b = Math.min((r.b || 0) + 1, 6); r.d = now + INT[r.b] * DAY; }
     } else { r.d = now; if (!r.b) r.b = 0; }
   } else {
     S.bad++;
@@ -575,17 +582,18 @@ function advance() {
 }
 
 function startMix(onlyC) {
-  var now = Date.now(), list = [];
+  var now = Date.now(), list = [], all = [], extra = false;
   Object.keys(COURSES).forEach(function (c) {
     if (onlyC && c !== onlyC) return;
     ['w', 'p', 'r'].forEach(function (k) {
-      items(c, k).forEach(function (w) { var r = db.p[w.id]; if (r && r.d <= now) list.push(w); });
+      items(c, k).forEach(function (w) { var r = db.p[w.id]; if (r) { all.push(w); if (r.d <= now) list.push(w); } });
     });
   });
   list.sort(function (a, b) { return db.p[a.id].d - db.p[b.id].d; });
   list = list.slice(0, 20);
+  if (!list.length) { list = weakest(all, 20); extra = true; }
   if (!list.length) return go({ name: 'home' });
-  S = { c: list[0].c, k: list[0].k, theme: null, mix: true, mixC: onlyC || null, mode: 'review', words: list, queue: [], done: 0, ok: 0, bad: 0, intro: [], ii: 0, q: null };
+  S = { c: list[0].c, k: list[0].k, theme: null, mix: true, extra: extra, mixC: onlyC || null, mode: 'review', words: list, queue: [], done: 0, ok: 0, bad: 0, intro: [], ii: 0, q: null };
   beginQuiz();
 }
 function mixCount(onlyC) {
@@ -596,17 +604,26 @@ function mixCount(onlyC) {
   });
   return n;
 }
+function learnedCount(onlyC) {
+  var n = 0;
+  Object.keys(COURSES).forEach(function (c) {
+    if (onlyC && c !== onlyC) return;
+    ['w', 'p', 'r'].forEach(function (k) { items(c, k).forEach(function (w) { if (db.p[w.id]) n++; }); });
+  });
+  return n;
+}
 function vSummary() {
   var total = S.ok + S.bad, acc = pct(S.ok, total), icon = acc >= 80 ? '🎉' : acc >= 50 ? '👍' : '💪';
   if (S.mix) {
     var left = mixCount(S.mixC), mc = S.mixC ? ' data-c="' + S.mixC + '"' : '';
     return '<div class="card stage"><div class="sum">' + icon + '</div><h1>Powtórka zakończona</h1><div class="mute">' + (S.mixC ? COURSES[S.mixC].flag + ' ' + COURSES[S.mixC].name + ' · ' : '') + S.words.length + ' pozycji</div>' +
       '<div class="statg"><div><b>' + acc + '%</b>trafnych odpowiedzi</div><div><b>' + S.bad + '</b>pomyłek</div><div><b>' + left + '</b>jeszcze do powtórki</div><div><b>' + (APP.todayCorrect ? APP.todayCorrect() : 0) + '</b>poprawnych dziś</div></div></div>' +
-      (left ? '<button class="btn blue" data-act="mix"' + mc + '>Kolejna powtórka</button>' : '') + '<button class="btn" data-act="' + (S.mixC ? 'course' : 'home') + '"' + mc + '>Gotowe</button>';
+      (learnedCount(S.mixC) ? '<button class="btn blue" data-act="mix"' + mc + '>Kolejna powtórka</button>' : '') + '<button class="btn" data-act="' + (S.mixC ? 'course' : 'home') + '"' + mc + '>Gotowe</button>';
   }
   var s = stats(S.c, S.k);
   return '<div class="card stage"><div class="sum">' + icon + '</div><h1>Sesja zakończona</h1><div class="mute">' + S.words.length + ' ' + (S.k === 'p' ? plural(S.words.length, 'zwrot', 'zwroty', 'zwrotów') : plural(S.words.length, 'słówko', 'słówka', 'słówek')) + '</div>' +
     '<div class="statg"><div><b>' + acc + '%</b>trafnych odpowiedzi</div><div><b>' + S.bad + '</b>pomyłek</div><div><b>' + s.learned + '</b>poznanych razem</div><div><b>' + s.due + '</b>do powtórki</div></div></div>' +
+    (S.mode === 'review' ? '<button class="btn blue" data-act="' + (S.k === 'r' ? 'rreview' : 'review') + '" data-c="' + S.c + '">Kolejna powtórka</button>' : '') +
     (S.theme !== null && S.theme !== undefined ? '<button class="btn" data-act="cat" data-c="' + S.c + '" data-g="' + S.theme + '">Gotowe</button>' : '<button class="btn" data-act="course" data-c="' + S.c + '">Gotowe</button>');
 }
 
@@ -788,7 +805,7 @@ document.addEventListener('touchstart', function unlock() {
 Object.assign(APP, {
   db: function () { return db; }, save: save, speak: speak, items: items, words: words, phrases: phrases, stories: stories, stats: stats,
   streak: streak, today: today, COURSES: COURSES, go: go, render: render, esc: esc, plural: plural, shuffle: shuffle, norm: norm,
-  pct: pct, isHard: isHard, INT: INT, DAY: DAY, view: function () { return view; }, startMix: startMix, mixCount: mixCount, trBlock: trBlock
+  pct: pct, isHard: isHard, INT: INT, DAY: DAY, view: function () { return view; }, startMix: startMix, mixCount: mixCount, learnedCount: learnedCount, trBlock: trBlock
 });
 if (APP.ready) APP.ready();
 render();

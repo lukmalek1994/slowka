@@ -141,8 +141,8 @@ APP.homeTop = function () {
     '<div class="row2" style="margin-bottom:16px"><button class="btn sec" data-act="xstats" style="margin:0;flex:1">📊 Statystyki</button><button class="btn sec" data-act="xbadges" style="margin:0;flex:1">🏅 Odznaki ' + gotB + '/' + BADGES.length + '</button></div>';
 };
 APP.courseTop = function (c) {
-  var due = APP.mixCount(c);
-  return '<button class="btn blue" data-act="mix" data-c="' + c + '"' + (due ? '' : ' disabled') + '>Powtórka mix<small>' + (due ? Math.min(due, 20) + (due > 20 ? ' z ' + due : '') + ' pozycji: słówka, zwroty i moje słówka' : 'Nic na dziś w tym języku') + '</small></button>';
+  var due = APP.mixCount(c), lr = APP.learnedCount(c);
+  return '<button class="btn blue" data-act="mix" data-c="' + c + '"' + (lr ? '' : ' disabled') + '>Powtórka mix<small>' + (due ? Math.min(due, 20) + (due > 20 ? ' z ' + due : '') + ' pozycji: słówka, zwroty i moje słówka' : lr ? 'Dodatkowa powtórka · najsłabiej znane' : 'Nic na dziś w tym języku') + '</small></button>';
 };
 APP.settingsExtra = function () {
   var s = db().s;
